@@ -47,6 +47,34 @@ resultats = rank_jobs(texte, load_jobs_csv(), method="hybride")
 ```
 Méthodes : `competences`, `tfidf`, `hybride`, `embeddings`, `hybride_embeddings`.
 
+## Tâche 3 : offres et lettres (membre 3)
+| Fichier | Rôle |
+|---|---|
+| `job_collector.py` | Récupère les offres (Remotive + Arbeitnow), nettoie le HTML, normalise, retire les doublons, extrait les compétences avec `SKILLS`, met à jour `data/jobs.csv` |
+| `letter_generator.py` | Lettre personnalisée par LLM + contrôles automatiques (`check_letter`) + lettre modèle si le LLM est indisponible |
+| `evaluate_letters.py` | Génère des lettres pour plusieurs CV et écrit un CSV avec contrôles automatiques et colonnes de notes à remplir à la main |
+| `test_membre3.py` | 21 tests hors ligne (`python -m pytest ai/test_membre3.py`) |
+
+    python ai/job_collector.py --dry-run      # voir le résultat sans écrire
+    python ai/job_collector.py                # met à jour data/jobs.csv
+    python -m app.seed                        # (dossier backend) importe dans PostgreSQL
+    python ai/letter_generator.py uploads/mon_cv.pdf R001 --name "Prénom Nom"
+    python ai/evaluate_letters.py uploads/cv01.pdf uploads/cv02.pdf --top 3
+
+Clé LLM : variables d'environnement `LLM_API_KEY` (et au besoin `LLM_PROVIDER`, `LLM_MODEL`,
+`LLM_BASE_URL`), jamais dans le code. Sans clé, une lettre modèle courte est utilisée
+(`source: "modele"`). `api_client.py` génère maintenant la lettre et l'envoie avec la candidature.
+
+Garde-fous de la lettre : le prompt interdit d'inventer ou de présenter une compétence manquante
+comme acquise ; `check_letter` signale les compétences absentes du CV, les chiffres inventés,
+les textes à compléter, la longueur, la langue et l'entreprise non citée. Le candidat relit et
+valide toujours (`POST /applications/{id}/validate`).
+
+Limites : les offres sans compétence reconnue sont écartées (le dictionnaire `SKILLS` est
+informatique) ; les sources sont des API publiques, surtout internationales : pour des offres
+marocaines, ajouter une source dans `SOURCES` (`job_collector.py`) après avoir vérifié ses
+conditions d'utilisation.
+
 ## Membre 3 : offres et lettres
 - Chaque offre doit avoir `title`, `description` et `required_skills` (séparées par des virgules).
 - Ajouter les compétences nouvelles dans `SKILLS` (`cv_parser.py`).

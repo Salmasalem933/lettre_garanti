@@ -8,6 +8,7 @@ import sys
 import requests
 
 from cv_parser import parse_cv
+from letter_generator import generate_letter
 from matching import rank_jobs
 from verification import check_cv
 
@@ -54,11 +55,19 @@ def main(email: str) -> None:
     choice = input("Numéro de l'offre à enregistrer (Entrée = aucune) : ").strip()
     if choice.isdigit() and 1 <= int(choice) <= len(ranking):
         r = ranking[int(choice) - 1]
+        # 5) Lettre personnalisée (LLM, ou lettre modèle si pas de clé API)
+        name = call("GET", "/auth/me").get("nom")
+        letter = generate_letter(cv["extracted_text"], r["job"], r["explanation"], name)
+        print(f"\n{letter['letter']}\n--- source : {letter['source']} ---")
+        for w in letter["warnings"]:
+            print("Attention :", w)
         call("POST", "/applications/", json={
             "job_id": r["job"]["id"], "cv_id": cv["id"],
             "score": r["score"], "match_explanation": r["explanation"],
+            "cover_letter": letter["letter"],
         })
-        print("Candidature créée (statut : à envoyer).")
+        print("Candidature créée (statut : à envoyer). La lettre doit être relue puis validée "
+              "(POST /applications/{id}/validate) avant l'envoi.")
 
 
 if __name__ == "__main__":
